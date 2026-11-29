@@ -158,12 +158,30 @@ async function ochHlukMzd(dum, ukazatel) {
 // Mimo Prahu (celá ČR od 28. 11. 2026): stejné řádky jako v Praze, ale z celostátních map; územní plán obce neověřujeme (Petr 21. 11. 2026).
 function ochutnavkaOkoli(dum, rodinny, obec) {
   const radek = (oblast, barva, text) => ({ oblast, barva, stav: OCH_STAV[barva], text });
+  // Historické povodně (rozlivy DIBAVOD a ČSÚ 2024 z kopie na našem serveru, 29. 11. 2026): jen když zasáhly dům;
+  // výpadek nebo chybějící kopie řádek nezmění. Rozliv nezohledňuje pozdější ochranu → nanejvýš „Ověřit“.
+  const historie = (async () => {
+    const api = window.OBJEDNAVKY?.api;
+    if (!api || api.startsWith("/")) return [];
+    const [x, y] = ochStred(dum);
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), Math.min(5000, Math.max(800, OCH_KONEC - performance.now())));
+    try {
+      const r = await fetch(`${api}/povodne-historie?x=${x.toFixed(1)}&y=${y.toFixed(1)}`, { signal: ctrl.signal });
+      const d = r.ok ? await r.json() : null;
+      return Array.isArray(d?.povodne) ? d.povodne : [];
+    } catch (e) { return []; } finally { clearTimeout(t); }
+  })();
   const povodne = (async () => {
-    const [d100, d20, d5, akt, d500] = await Promise.all([13, 14, 15, 11, 12].map((v) => ochVzdalenostKVrstve(`${OCH.VUV}/${v}`, dum, 300)));
-    if (akt === 0 || d5 === 0 || d20 === 0) return radek("Povodně", "cervena", "Dům leží v záplavovém území častých povodní (aktivní zóna nebo 5–20letá voda).");
-    if (d100 === 0) return radek("Povodně", "cervena", "Dům leží v záplavovém území stoleté vody.");
-    if (d500 === 0) return radek("Povodně", "oranzova", "Dům je mimo stoletou vodu, ale v rozlivu 500leté vody" + (d100 ? ` (stoletá voda ${Math.round(d100)} m).` : "."));
-    if (d100 !== null && d100 <= 50) return radek("Povodně", "oranzova", `Hranice stoleté vody ${Math.round(d100)} m od domu; výšku domu nad hladinou ověříme v Prověrce.`);
+    const [[d100, d20, d5, akt, d500], hist] = await Promise.all([
+      Promise.all([13, 14, 15, 11, 12].map((v) => ochVzdalenostKVrstve(`${OCH.VUV}/${v}`, dum, 300))), historie]);
+    const roky = [...new Set(hist.map((p) => p.rok).filter(Boolean))].sort().join(" a ");
+    const voda = roky ? ` Podle mapy rozlivů tu byla voda i při povodni ${roky}.` : "";
+    if (akt === 0 || d5 === 0 || d20 === 0) return radek("Povodně", "cervena", "Dům leží v záplavovém území častých povodní (aktivní zóna nebo 5–20letá voda)." + voda);
+    if (d100 === 0) return radek("Povodně", "cervena", "Dům leží v záplavovém území stoleté vody." + voda);
+    if (d500 === 0) return radek("Povodně", "oranzova", "Dům je mimo stoletou vodu, ale v rozlivu 500leté vody" + (d100 ? ` (stoletá voda ${Math.round(d100)} m).` : ".") + voda);
+    if (d100 !== null && d100 <= 50) return radek("Povodně", "oranzova", `Hranice stoleté vody ${Math.round(d100)} m od domu; výšku domu nad hladinou ověříme v Prověrce.` + voda);
+    if (roky) return radek("Povodně", "oranzova", "Dům je mimo stanovené záplavové území, ale při povodni " + roky +
+      " sem podle mapy rozlivů došla voda (orientační; pozdější protipovodňová opatření mapa nezná). Ověříme v Prověrce.");
     return radek("Povodně", "zelena", "Mimo stanovené záplavové území" + (d100 ? `, hranice stoleté vody ${Math.round(d100)} m od domu.` : ", hranice dál než 300 m."));
   })();
   const hluk = (async () => {
