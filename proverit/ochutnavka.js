@@ -174,13 +174,16 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
   const povodne = (async () => {
     const [[d100, d20, d5, akt, d500], hist] = await Promise.all([
       Promise.all([13, 14, 15, 11, 12].map((v) => ochVzdalenostKVrstve(`${OCH.VUV}/${v}`, dum, 300))), historie]);
-    const roky = [...new Set(hist.map((p) => p.rok).filter(Boolean))].sort().join(" a ");
-    const voda = roky ? ` Podle mapy rozlivů tu byla voda i při povodni ${roky}.` : "";
+    // „při povodni 1997“ / „při povodních 1997, 2002 a 2013“
+    const seznam = [...new Set(hist.map((p) => p.rok).filter(Boolean))].sort();
+    const roky = seznam.length > 1 ? `${seznam.slice(0, -1).join(", ")} a ${seznam.at(-1)}` : (seznam[0] ? String(seznam[0]) : "");
+    const povodni = seznam.length > 1 ? "povodních" : "povodni";
+    const voda = roky ? ` Podle mapy rozlivů tu byla voda i při ${povodni} ${roky}.` : "";
     if (akt === 0 || d5 === 0 || d20 === 0) return radek("Povodně", "cervena", "Dům leží v záplavovém území častých povodní (aktivní zóna nebo 5–20letá voda)." + voda);
     if (d100 === 0) return radek("Povodně", "cervena", "Dům leží v záplavovém území stoleté vody." + voda);
     if (d500 === 0) return radek("Povodně", "oranzova", "Dům je mimo stoletou vodu, ale v rozlivu 500leté vody" + (d100 ? ` (stoletá voda ${Math.round(d100)} m).` : ".") + voda);
     if (d100 !== null && d100 <= 50) return radek("Povodně", "oranzova", `Hranice stoleté vody ${Math.round(d100)} m od domu; výšku domu nad hladinou ověříme v Prověrce.` + voda);
-    if (roky) return radek("Povodně", "oranzova", "Dům je mimo stanovené záplavové území, ale při povodni " + roky +
+    if (roky) return radek("Povodně", "oranzova", `Dům je mimo stanovené záplavové území, ale při ${povodni} ` + roky +
       " sem podle mapy rozlivů došla voda (orientační; pozdější protipovodňová opatření mapa nezná). Ověříme v Prověrce.");
     return radek("Povodně", "zelena", "Mimo stanovené záplavové území" + (d100 ? `, hranice stoleté vody ${Math.round(d100)} m od domu.` : ", hranice dál než 300 m."));
   })();
@@ -281,7 +284,7 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
       ? radek("Plánované stavby", "zelena", "Zásady územního rozvoje kraje do 500 m od domu nevymezují žádnou plánovanou silnici, železnici, vedení ani jiný záměr kraje. Záměry obce a posudky vlivu na okolí (EIA) prověříme v Prověrce.")
       : sedy;
     const kde = (p) => p.v_koridoru ? "dům leží v ploše nebo koridoru" : p.vzdalenost_m != null ? `cca ${p.vzdalenost_m} m od domu`
-      : p.do_m === 150 ? "do 150 m od domu" : "150–500 m od domu";
+      : p.do_m === 200 ? "do 200 m od domu" : "200–500 m od domu";
     const blizko = (p) => p.v_koridoru || (p.vzdalenost_m ?? p.do_m ?? 1e9) <= 200;
     const popis = (p) => `${p.druh === "územní rezerva" ? "územní rezerva – " : ""}${p.popis}${p.oznaceni ? ` (${p.oznaceni})` : ""}, ${kde(p)}`;
     const pocet = Math.max(z.length, d.pocet || 0);   // server posílá nejvýš 6 nejbližších
