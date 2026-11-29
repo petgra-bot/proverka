@@ -226,7 +226,7 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
     const b = ochBarvaHluku(lden, ln);
     return radek("Hluk", b, `U nejhlučnější fasády celodenní průměr ${ochPasmo(lden)}, v noci ${ochPasmo(ln)}` + (b !== "zelena" ? " – nad doporučením WHO." : "."));
   })();
-  // Typ plochy z mozaiky územních plánů kraje (kopie na našem serveru, 29. 11. 2026; zatím Kraj Vysočina). Jinde a při
+  // Typ plochy z mozaiky územních plánů kraje (kopie na našem serveru, 29. 11. 2026; Vysočina, Ústecký a Karlovarský kraj). Jinde a při
   // výpadku dosavadní šedý řádek. Zeleně jen dům na ploše bydlení, smíšené obytné nebo rekreace ve stavu bez rušivého
   // návrhu do 100 m (výroba, doprava, technická infrastruktura…).
   const plan = (async () => {
@@ -244,12 +244,14 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
     } catch (e) { return sedy; } finally { clearTimeout(t); }
     const pod = Array.isArray(d.pod_domem) ? d.pod_domem : [], navrhy = Array.isArray(d.navrhy) ? d.navrhy : [];
     if (!pod.length) return sedy;
-    const obytna = ["plochy bydlení", "plochy smíšené obytné", "plochy rekreace"].includes(pod[0].skupina) && pod[0].stav === "stav";
+    const obytna = ["plochy bydlení", "plochy smíšené obytné", "plochy rekreace"].includes(pod[0].skupina) && pod[0].stav === "stav"
+      && !pod[0].stare_udaje;   // Ústecký a Karlovarský kraj: údaje obce před rokem 2022 → nikdy zeleně
     const rusive = navrhy.filter((n) => n.rusiva);
     const navrh = rusive[0] || navrhy[0];
     const okoli = navrh ? `; ${navrh.vzdalenost_m} m od domu je navržena plocha ${navrh.popis}` : "";
     return radek("Územní plán", obytna && !rusive.length ? "zelena" : "oranzova",
-      `Podle mozaiky územních plánů kraje leží dům na ploše ${pod[0].popis}${okoli}. Platný územní plán obce ověříme v Prověrce.`);
+      `Podle ${pod[0].stare_udaje ? "podkladů" : "mozaiky územních plánů"} kraje leží dům na ploše ${pod[0].popis}${okoli}. ` +
+      (pod[0].stare_udaje ? "Údaje obce jsou starší, platný územní plán obce ověříme v Prověrce." : "Platný územní plán obce ověříme v Prověrce."));
   })();
   const okoli = (async () => {
     const [vedeni, arealy] = await Promise.all([ochPrvky(`${OCH.ZABAGED}/88`, dum, { vzdalenost: 300, pole: "napeti", geometrie: true }).catch(() => []),
