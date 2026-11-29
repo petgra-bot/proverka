@@ -204,7 +204,36 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
     }
     return radek("Rizika v okolí", barva, nalezy.length ? `V okolí: ${[...new Set(nalezy)].join("; ")}.` : "Bez průmyslu, čistírny, střelnice či vedení velmi vysokého napětí v blízkosti.");
   })();
-  const stavby = Promise.resolve(radek("Plánované stavby", "seda", "Záměry kraje a obce v přehledu neprověřujeme; posudky vlivu na okolí (EIA) prověříme v Prověrce."));
+  // Záměry kraje ze zásad územního rozvoje (ZÚR) do 500 m: kopie ploch a koridorů všech krajů na našem serveru
+  // (nastroje/zur.py, 29. 11. 2026), Středočeský kraj živě. Barvy jako v reportu: dům v koridoru nebo okraj do 200 m
+  // → „Ověřit“, dál jen informace. „Nic do 500 m“ smí zaznít, jen když server prověřil všechny kraje do 500 m (pokryto).
+  const stavby = (async () => {
+    const sedy = radek("Plánované stavby", "seda", "Záměry kraje se teď nepodařilo ověřit; záměry kraje i obce a posudky vlivu na okolí (EIA) prověříme v Prověrce.");
+    const api = window.OBJEDNAVKY?.api;
+    if (!api || api.startsWith("/")) return sedy;
+    const [x, y] = ochStred(dum);
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(800, OCH_KONEC - performance.now())));
+    let d;
+    try {
+      const r = await fetch(`${api}/zamery?x=${x.toFixed(1)}&y=${y.toFixed(1)}`, { signal: ctrl.signal });
+      if (!r.ok) return sedy;
+      d = await r.json();
+    } catch (e) { return sedy; } finally { clearTimeout(t); }
+    const z = Array.isArray(d.prvky) ? d.prvky : [];
+    if (!z.length) return d.pokryto
+      ? radek("Plánované stavby", "zelena", "Zásady územního rozvoje kraje do 500 m od domu nevymezují žádnou plánovanou silnici, železnici, vedení ani jiný záměr kraje. Záměry obce a posudky vlivu na okolí (EIA) prověříme v Prověrce.")
+      : sedy;
+    const kde = (p) => p.v_koridoru ? "dům leží v ploše nebo koridoru" : p.vzdalenost_m != null ? `cca ${p.vzdalenost_m} m od domu`
+      : p.do_m === 150 ? "do 150 m od domu" : "150–500 m od domu";
+    const blizko = (p) => p.v_koridoru || (p.vzdalenost_m ?? p.do_m ?? 1e9) <= 200;
+    const popis = (p) => `${p.druh === "územní rezerva" ? "územní rezerva – " : ""}${p.popis}${p.oznaceni ? ` (${p.oznaceni})` : ""}, ${kde(p)}`;
+    const pocet = Math.max(z.length, d.pocet || 0);   // server posílá nejvýš 6 nejbližších
+    const dalsi = pocet > 2 ? ` a ${pocet - 2} další` : "";
+    const oranz = z.some(blizko);
+    return radek("Plánované stavby", oranz ? "oranzova" : "info",
+      `Zásady územního rozvoje kraje vymezují do 500 m od domu: ${z.slice(0, 2).map(popis).join("; ")}${dalsi}. Přesnou trasu určí územní plán obce nebo projekt` +
+      (oranz ? "; podrobně ověříme v Prověrce." : ". Záměry obce a posudky EIA prověříme v Prověrce."));
+  })();
   return { povodne, hluk, plan, okoli, stavby };
 }
 
