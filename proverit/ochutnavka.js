@@ -184,9 +184,24 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
       " sem podle mapy rozlivů došla voda (orientační; pozdější protipovodňová opatření mapa nezná). Ověříme v Prověrce.");
     return radek("Povodně", "zelena", "Mimo stanovené záplavové území" + (d100 ? `, hranice stoleté vody ${Math.round(d100)} m od domu.` : ", hranice dál než 300 m."));
   })();
+  // Provoz ze sčítání dopravy ŘSD 2025 (kopie na našem serveru, 29. 11. 2026): jen tam, kde hluková mapa údaj nemá.
+  const provoz = (async () => {
+    const api = window.OBJEDNAVKY?.api;
+    if (!api || api.startsWith("/")) return [];
+    const [x, y] = ochStred(dum);
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), Math.min(5000, Math.max(800, OCH_KONEC - performance.now())));
+    try {
+      const r = await fetch(`${api}/doprava?x=${x.toFixed(1)}&y=${y.toFixed(1)}`, { signal: ctrl.signal });
+      const d = r.ok ? await r.json() : null;
+      return Array.isArray(d?.silnice) ? d.silnice : [];
+    } catch (e) { return []; } finally { clearTimeout(t); }
+  })();
   const hluk = (async () => {
     const [lden, ln] = await Promise.all([ochHlukMzd(dum, "Ldvn"), ochHlukMzd(dum, "Ln")]);
     if (!lden && !ln) {
+      const scitane = await provoz;
+      const overit = scitane.find((s) => s.overit);
+      const sProvozem = scitane.length ? ` Podle sčítání ŘSD 2025: ${(overit || scitane[0]).popis}.` : "";
       // Bez hlukové mapy rozhoduje vzdálenost ze ZABAGED (stejně jako report, Petr 28. 11. 2026): „Ověřit“ u dálnice
       // do 300 m, silnice I. třídy do 50 m a trati do 60 m – mapa slabší silnice a tratě nepokrývá.
       const [silnice, trate] = await Promise.all([
@@ -201,8 +216,9 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
       }).filter((x) => x.d <= x.limit).sort((a, b) => a.d - b.d);
       const trat = trate.filter((f) => f.geometry).map((f) => Math.round(ochVzdalenost(dum, f.geometry))).sort((a, b) => a - b)[0];
       const duvody = [...(blizke[0] ? [`${blizke[0].popis} ${blizke[0].d} m`] : []), ...(trat != null ? [`železniční trať ${trat} m`] : [])];
-      if (duvody.length) return radek("Hluk", "oranzova", `Hluková mapa tu není (mapují se jen nejvytíženější silnice a tratě), ale blízko domu je ${duvody.join(" a ")} – hluk tam bývá nad doporučením WHO; ověřte při prohlídce.`);
-      return radek("Hluk", "zelena", "Mimo hlavní silnice, železnice a letiště, pro které hlukové mapy existují; místní provoz ověřte při prohlídce.");
+      if (duvody.length) return radek("Hluk", "oranzova", `Hluková mapa tu není (mapují se jen nejvytíženější silnice a tratě), ale blízko domu je ${duvody.join(" a ")} – hluk tam bývá nad doporučením WHO; ověřte při prohlídce.` + sProvozem);
+      if (overit) return radek("Hluk", "oranzova", `Hluková mapa tu není (mapují se jen nejvytíženější silnice a tratě), ale podle sčítání ŘSD 2025 je blízko domu ${overit.popis} – při takovém provozu bývá hluk nad doporučením WHO (hrubý odhad); ověřte při prohlídce.`);
+      return radek("Hluk", "zelena", "Mimo hlavní silnice, železnice a letiště, pro které hlukové mapy existují; místní provoz ověřte při prohlídce." + sProvozem);
     }
     const b = ochBarvaHluku(lden, ln);
     return radek("Hluk", b, `U nejhlučnější fasády celodenní průměr ${ochPasmo(lden)}, v noci ${ochPasmo(ln)}` + (b !== "zelena" ? " – nad doporučením WHO." : "."));
