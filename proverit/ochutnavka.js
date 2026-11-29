@@ -223,8 +223,31 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
     const b = ochBarvaHluku(lden, ln);
     return radek("Hluk", b, `U nejhlučnější fasády celodenní průměr ${ochPasmo(lden)}, v noci ${ochPasmo(ln)}` + (b !== "zelena" ? " – nad doporučením WHO." : "."));
   })();
-  const plan = Promise.resolve(radek("Územní plán", "seda",
-    `Územní plán obce${obec ? " " + obec : ""} v přehledu neprověřujeme – platný plán najdete na webu obce nebo v Národním geoportálu územního plánování.`));
+  // Typ plochy z mozaiky územních plánů kraje (kopie na našem serveru, 29. 11. 2026; zatím Kraj Vysočina). Jinde a při
+  // výpadku dosavadní šedý řádek. Zeleně jen dům na ploše bydlení, smíšené obytné nebo rekreace ve stavu bez rušivého
+  // návrhu do 100 m (výroba, doprava, technická infrastruktura…).
+  const plan = (async () => {
+    const sedy = radek("Územní plán", "seda",
+      `Územní plán obce${obec ? " " + obec : ""} v přehledu neprověřujeme – platný plán najdete na webu obce nebo v Národním geoportálu územního plánování.`);
+    const api = window.OBJEDNAVKY?.api;
+    if (!api || api.startsWith("/")) return sedy;
+    const [x, y] = ochStred(dum);
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), Math.min(5000, Math.max(800, OCH_KONEC - performance.now())));
+    let d;
+    try {
+      const r = await fetch(`${api}/plocha?x=${x.toFixed(1)}&y=${y.toFixed(1)}`, { signal: ctrl.signal });
+      if (!r.ok) return sedy;
+      d = await r.json();
+    } catch (e) { return sedy; } finally { clearTimeout(t); }
+    const pod = Array.isArray(d.pod_domem) ? d.pod_domem : [], navrhy = Array.isArray(d.navrhy) ? d.navrhy : [];
+    if (!pod.length) return sedy;
+    const obytna = ["plochy bydlení", "plochy smíšené obytné", "plochy rekreace"].includes(pod[0].skupina) && pod[0].stav === "stav";
+    const rusive = navrhy.filter((n) => n.rusiva);
+    const navrh = rusive[0] || navrhy[0];
+    const okoli = navrh ? `; ${navrh.vzdalenost_m} m od domu je navržena plocha ${navrh.popis}` : "";
+    return radek("Územní plán", obytna && !rusive.length ? "zelena" : "oranzova",
+      `Podle mozaiky územních plánů kraje leží dům na ploše ${pod[0].popis}${okoli}. Platný územní plán obce ověříme v Prověrce.`);
+  })();
   const okoli = (async () => {
     const [vedeni, arealy] = await Promise.all([ochPrvky(`${OCH.ZABAGED}/88`, dum, { vzdalenost: 300, pole: "napeti", geometrie: true }).catch(() => []),
       ochPrvky(`${OCH.ZABAGED}/114`, dum, { vzdalenost: 500, pole: "typzast_k", geometrie: true }).catch(() => [])]);
