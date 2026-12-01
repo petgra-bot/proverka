@@ -27,7 +27,13 @@ window.PRAHA = {"x0":-756511,"x1":-722569,"y0":-1058800,"y1":-1034123,"w":200,"h
     // (window.KRAJ, objednavka/kraj.js), zvýrazněný okres domu, Praha a tečka; popisek „obec · okres“.
     const K = window.KRAJ;
     if (venku && K) {
-      const kb = [(cx - K.x0) / (K.x1 - K.x0) * K.w, (K.y1 - cy) / (K.y1 - K.y0) * K.h];
+      // Mapka je ve Web Mercatoru (Petr 1. 12. 2026: v S-JTSK byla natočená); tečku převede polynom z kraj.js.
+      let mx = cx, my = cy;
+      if (K.pr) {
+        const u = (cx - K.pr.xc) / 1e5, v = (cy - K.pr.yc) / 1e5, c = [1, u, v, u * u, u * v, v * v];
+        mx = c.reduce((s, t, i) => s + t * K.pr.kx[i], 0); my = c.reduce((s, t, i) => s + t * K.pr.ky[i], 0);
+      }
+      const kb = [(mx - K.x0) / (K.x1 - K.x0) * K.w, (K.y1 - my) / (K.y1 - K.y0) * K.h];
       const okres = (K.okresy.find((o) => kruhy(o.d).filter((r) => uvnitr(kb, r)).length % 2 === 1) || {}).n;
       const kx = kb[0].toFixed(1), ky = kb[1].toFixed(1);
       const cesta = (o) => `<path d="${o.d}" fill="${o.n === okres ? "rgba(255,255,255,.18)" : "none"}" stroke="rgba(255,255,255,${o.n === okres ? ".8" : ".18"})" stroke-width="${o.n === okres ? 1.1 : .5}"/>`;
@@ -35,8 +41,9 @@ window.PRAHA = {"x0":-756511,"x1":-722569,"y0":-1058800,"y1":-1034123,"w":200,"h
         + (K.kraje ? `<path d="${K.kraje}" fill="none" stroke="rgba(255,255,255,.45)" stroke-width=".8"/>` : "")
         + K.okresy.filter((o) => o.n === okres).map(cesta).join("");
       const popisek = [obec, okres && okres !== obec ? okres : ""].filter(Boolean).join(" · ");
-      return `<div class="${trida}-praha" aria-hidden="true"><svg viewBox="-6 -6 ${K.w + 12} ${K.h + 12}">${ok}<path d="${K.praha}" fill="rgba(255,255,255,.08)" stroke="#fff" stroke-width="1.2"/>
-        <circle class="${trida}-praha-pulz" cx="${kx}" cy="${ky}" r="5" fill="#fff"/><circle cx="${kx}" cy="${ky}" r="5" fill="#fff" stroke="#1e2645" stroke-width="2.2"/></svg><span>${popisek.replace(/[&<>"]/g, "")}</span></div>`;
+      // Na počítači se mapka po najetí myší přiblíží k okresu domu (CSS .mapka-zoom, jen hover a bez omezení pohybu).
+      return `<div class="${trida}-praha mapka-cr" aria-hidden="true"><svg viewBox="-6 -6 ${K.w + 12} ${K.h + 12}"><g class="mapka-zoom" style="--tx:${(K.w / 2 - kb[0] * 3).toFixed(1)}px;--ty:${(K.h / 2 - kb[1] * 3).toFixed(1)}px">${ok}<path d="${K.praha}" fill="rgba(255,255,255,.08)" stroke="#fff" stroke-width="1.2"/>
+        <circle class="${trida}-praha-pulz" cx="${kx}" cy="${ky}" r="5" fill="#fff"/><circle class="mapka-tecka" cx="${kx}" cy="${ky}" r="5" fill="#fff" stroke="#1e2645" stroke-width="2.2"/></g></svg><span>${popisek.replace(/[&<>"]/g, "")}</span></div>`;
     }
     const casti = P.mc.map((m) => `<path d="${m.d}" fill="${m.n === mc ? "rgba(255,255,255,.18)" : "none"}" stroke="rgba(255,255,255,${m.n === mc ? ".7" : ".22"})" stroke-width="${m.n === mc ? 1.1 : .6}"/>`).join("");
     return `<div class="${trida}-praha" aria-hidden="true"><svg viewBox="${vb[0].toFixed(1)} ${vb[1].toFixed(1)} ${vb2[0].toFixed(1)} ${vb2[1].toFixed(1)}">${casti}<path d="${P.d}" fill="none" stroke="#fff" stroke-width="1.8"/>
