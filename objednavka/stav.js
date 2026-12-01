@@ -167,7 +167,7 @@
       ${vety.length ? `<p>${vety.map(esc).join(" ")}</p>` : ""}
       ${c.graf_svg ? `<figure class="rp-graf">${c.graf_svg}<figcaption>Skutečné prodeje bytů ${c.rozsah === "okoli" ? `v sousedních domech do ${c.okruh_m || 300} m` : "v domě"} (katastr), cena za m² přepočtená na dnešek; plné tečky = byty podobné velikosti, ze kterých je odhad; oranžově požadovaná cena.</figcaption></figure>` : ""}
       ${c.preceneni ? `<p class="rp-nap">${esc(c.preceneni.popis)}</p>` : ""}
-      <p class="rp-nap"><a href="#report-pdf">Tabulka všech prodejů s cenou, plochou a cenou za m² je v podrobném reportu (PDF) ↓</a></p>
+      <p class="rp-nap"><a href="#report-pdf">Tabulka všech prodejů s cenou, plochou a cenou za m² je v reportu (PDF) ↓</a></p>
     </div>`;
   }
 
