@@ -241,8 +241,11 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
   // návrhu do 100 m (výroba, doprava, technická infrastruktura…).
   const plan = (async () => {
     // Bez mozaiky kraje neutrálně „Informace“, ne „Nezjištěno“ (Petr 1. 12. 2026: u krajského města to působí jako chyba).
-    const sedy = radek("Územní plán", "info",
-      `Plán obce${obec ? " " + obec : ""} najdete na jejím webu nebo v Národním geoportálu územního plánování. Záměry kraje u domu ukazuje řádek Plánované stavby.`);
+    // Mapy plánů měst (nastroje/oblast.py → UP_MEST): přímý odkaz místo obecného „web obce“.
+    const mapaMesta = { "Zlín": "marushka.zlin.eu (Územní plán města Zlína)" }[obec];
+    const sedy = radek("Územní plán", "info", mapaMesta
+      ? `Plán města si prohlédnete v jeho mapovém portálu: ${mapaMesta}. Záměry kraje u domu ukazuje řádek Plánované stavby.`
+      : `Plán obce${obec ? " " + obec : ""} najdete na jejím webu nebo v Národním geoportálu územního plánování. Záměry kraje u domu ukazuje řádek Plánované stavby.`);
     const api = window.OBJEDNAVKY?.api;
     if (!api || api.startsWith("/")) return sedy;
     const [x, y] = ochStred(dum);
