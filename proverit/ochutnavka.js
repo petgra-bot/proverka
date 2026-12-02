@@ -172,7 +172,7 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
   // výpadek nebo chybějící kopie řádek nezmění. Rozliv nezohledňuje pozdější ochranu → nanejvýš „Ověřit“.
   const historie = (async () => {
     const api = window.OBJEDNAVKY?.api;
-    if (!api || api.startsWith("/")) return [];
+    if (!api || api.startsWith("/")) return {};
     const [x, y] = ochStred(dum);
     const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), Math.min(5000, Math.max(800, OCH_KONEC - performance.now())));
     try {
@@ -205,36 +205,52 @@ function ochutnavkaOkoli(dum, rodinny, obec) {
     try {
       const r = await fetch(`${api}/doprava?x=${x.toFixed(1)}&y=${y.toFixed(1)}`, { signal: ctrl.signal });
       const d = r.ok ? await r.json() : null;
-      return Array.isArray(d?.silnice) ? d.silnice : [];
-    } catch (e) { return []; } finally { clearTimeout(t); }
+      return { silnice: Array.isArray(d?.silnice) ? d.silnice : [], vlaky: d?.vlaky || null };
+    } catch (e) { return {}; } finally { clearTimeout(t); }
+  })();
+  // Regionální trať mimo hlukovou mapu (Petr 2. 12. 2026, stejně jako report – nastroje/vlaky.py): „Ověřit“ do vzdálenosti
+  // podle počtu osobních vlaků z jízdního řádu (40+ denně 200 m, 10–39 150 m, 1–9 60 m, žádný 50 m, neznámý 150 m);
+  // bez kopie na serveru dřívějších 60 m. Trať v hlukové mapě (82+ vlaků denně) posuzuje mapa.
+  const trat = (async () => {
+    const { vlaky } = await provoz;
+    if (vlaky?.v_mape) return null;
+    const dosah = vlaky?.dosah_m ?? 60;
+    const trate = await ochPrvky(`${OCH.ZABAGED}/75`, dum, { vzdalenost: dosah, pole: "OBJECTID", geometrie: true }).catch(() => []);
+    const d = trate.filter((f) => f.geometry).map((f) => Math.round(ochVzdalenost(dum, f.geometry))).sort((a, b) => a - b)[0];
+    if (d == null || d > dosah) return null;
+    const pocet = vlaky?.vlaku_den;
+    return { d, text: `železniční trať ${d} m` + (pocet == null ? "" : pocet < 0.5 ? " (bez osobních vlaků)" : ` (cca ${Math.round(pocet)} vlaků denně)`) };
   })();
   const hluk = (async () => {
     const [lden, ln] = await Promise.all([ochHlukMzd(dum, "Ldvn"), ochHlukMzd(dum, "Ln")]);
     if (!lden && !ln) {
-      const scitane = await provoz;
+      const scitane = (await provoz).silnice || [];
       const overit = scitane.find((s) => s.overit);
       const sProvozem = scitane.length ? ` Podle sčítání ŘSD 2025: ${(overit || scitane[0]).popis}.` : "";
       // Bez hlukové mapy rozhoduje vzdálenost ze ZABAGED (stejně jako report, Petr 28. 11. 2026): „Ověřit“ u dálnice
-      // do 300 m, silnice I. třídy do 50 m a trati do 60 m – mapa slabší silnice a tratě nepokrývá.
-      const [silnice, trate] = await Promise.all([
+      // do 300 m, silnice I. třídy do 50 m a u trati podle počtu vlaků (výše) – mapa slabší silnice a tratě nepokrývá.
+      const [silnice, blizkaTrat] = await Promise.all([
         ochPrvky(`${OCH.ZABAGED}/79`, dum, { vzdalenost: 300, pole: "typsil_k,silnice", geometrie: true,
-          where: "typsil_k LIKE 'D%' OR typsil_k LIKE 'M%' OR typsil_k LIKE 'S1%'" }).catch(() => []),
-        ochPrvky(`${OCH.ZABAGED}/75`, dum, { vzdalenost: 60, pole: "OBJECTID", geometrie: true }).catch(() => [])]);
+          where: "typsil_k LIKE 'D%' OR typsil_k LIKE 'M%' OR typsil_k LIKE 'S1%'" }).catch(() => []), trat]);
       const blizke = silnice.filter((f) => f.geometry).map((f) => {
         const typ = String(f.attributes.typsil_k || ""), d = Math.round(ochVzdalenost(dum, f.geometry));
         const nazev = typ.startsWith("S1") ? "silnice I. třídy" : typ.startsWith("D") ? "dálnice" : "silnice pro motorová vozidla";
         const cislo = (String(f.attributes.silnice || "").match(/\d+/) || [""])[0];
         return { d, popis: `${nazev}${cislo ? " " + cislo : ""}`, limit: typ.startsWith("S1") ? 50 : 300 };
       }).filter((x) => x.d <= x.limit).sort((a, b) => a.d - b.d);
-      const trat = trate.filter((f) => f.geometry).map((f) => Math.round(ochVzdalenost(dum, f.geometry))).sort((a, b) => a - b)[0];
-      const duvody = [...(blizke[0] ? [`${blizke[0].popis} ${blizke[0].d} m`] : []), ...(trat != null ? [`železniční trať ${trat} m`] : [])];
+      const duvody = [...(blizke[0] ? [`${blizke[0].popis} ${blizke[0].d} m`] : []), ...(blizkaTrat ? [blizkaTrat.text] : [])];
       // Nejvýš 4 řádky na oblast (Petr 1. 12. 2026): podrobnosti (sčítání dopravy, zdroje) až v Prověrce.
-      if (duvody.length) return radek("Hluk", "oranzova", `Blízko domu je ${duvody.join(" a ")}; hlukovou mapu tu stát nemá. Hluk tam bývá nad doporučením WHO – podrobně v Prověrce.`);
+      if (duvody.length) return radek("Hluk", "oranzova", `Blízko domu je ${duvody.join(" a ")}; hlukovou mapu tu stát nemá. ` +
+        (blizke[0] ? "Hluk tam bývá nad doporučením WHO – podrobně v Prověrce." : "Průjezdy vlaků jsou slyšet – podrobně v Prověrce."));
       if (overit) return radek("Hluk", "oranzova", `Blízko domu je ${overit.popis}; při takovém provozu bývá hluk nad doporučením WHO. Podrobně v Prověrce.`);
-      return radek("Hluk", "zelena", "Daleko od dálnic, hlavních silnic, tratí a letišť. Místní provoz ověřte při prohlídce." + sProvozem);
+      return radek("Hluk", "zelena", "Bez výrazného zdroje hluku blízko domu (dálnice, hlavní silnice, vytížená trať, letiště). Místní provoz ověřte při prohlídce." + sProvozem);
     }
     const b = ochBarvaHluku(lden, ln);
-    return radek("Hluk", b, `U nejhlučnější fasády celodenní průměr ${ochPasmo(lden)}, v noci ${ochPasmo(ln)}` + (b !== "zelena" ? " – nad doporučením WHO." : "."));
+    const mapa = `U nejhlučnější fasády celodenní průměr ${ochPasmo(lden)}, v noci ${ochPasmo(ln)}`;
+    // Mapa je zelená, ale blízko je regionální trať, kterou mapa nepokrývá (Zlín 2. 12. 2026) → „Ověřit“ jako v reportu.
+    const blizkaTrat = b === "zelena" ? await trat : null;
+    if (blizkaTrat) return radek("Hluk", "oranzova", `${mapa}; blízko je ${blizkaTrat.text}, kterou mapa nepokrývá – průjezdy jsou slyšet. Podrobně v Prověrce.`);
+    return radek("Hluk", b, mapa + (b !== "zelena" ? " – nad doporučením WHO." : "."));
   })();
   // Typ plochy z mozaiky územních plánů kraje (kopie na našem serveru, 29. 11. 2026; Vysočina, Ústecký a Karlovarský kraj). Jinde a při
   // výpadku dosavadní šedý řádek. Zeleně jen dům na ploše bydlení, smíšené obytné nebo rekreace ve stavu bez rušivého
