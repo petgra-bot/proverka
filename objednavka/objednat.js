@@ -249,6 +249,7 @@
         stav: balicek() === "plus" ? f.stav.value : null,
         // Obrys domu z přehledu zdarma: server ho vrátí stránce průběhu (snímek a mapka Prahy i z odkazu v e-mailu).
         metoda: window.PLATBA && !N.predvedeni ? window.PLATBA.metoda(e) : null,
+        z: N.znacka || null,   // značka zdroje z odkazu (?z=skupina…), jen kategorie
         obrys: (() => { try { return JSON.parse(document.getElementById("ochutnavka")?.dataset.obrys || "null"); } catch { return null; } })(),
       };
       window.mer?.("zaplatit", data.metoda || "");
