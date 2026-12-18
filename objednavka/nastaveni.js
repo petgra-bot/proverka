@@ -13,6 +13,8 @@
   // z pevného seznamu, žádné ID člověka; nese se dál v odkazech webu (bez cookies a bez úložiště v prohlížeči).
   const ZNACKY = ["forum", "skupina", "partner", "clanek", "pr"];
   const znacka = ZNACKY.includes((q.get("z") || "").toLowerCase()) ? q.get("z").toLowerCase() : "";
+  // Kód partnera z odkazu (?kod=NOVAK, Petr 18. 12. 2026): předvyplní se v objednávce a nese se v odkazech webu jako značka.
+  const kod = /^[A-Za-z0-9-]{3,20}$/.test(q.get("kod") || "") ? q.get("kod").toUpperCase() : "";
   window.OBJEDNAVKY = {
     zapnute: PRODUKCE || test,
     // Ostré platby na predkoupi.cz od schválení Comgate (16. 11. 2026); test (proverka) zůstává ve zkušebním provozu.
@@ -23,6 +25,7 @@
     api: predvedeni ? "/predvedeni" : (lokalne && q.get("api")) || (h.startsWith("proverka.") ? "https://api.predkoupi.cz/test" : "https://api.predkoupi.cz"),
     ceny: { proverka: 790, plus: 1390 },
     znacka,
+    kod,
   };
   // Měření kroků objednávky (Petr 18. 11. 2026): jen počty po dnech, bez cookies a bez ID návštěvníka; každý krok
   // nejvýš jednou za načtení stránky. V předváděcím průchodu a na vlastním počítači se nic neposílá.
@@ -37,22 +40,23 @@
     if (znacka && ["prehled", "formular", "zaplatit"].includes(krok)) window.mer(`znacka_${krok}`, znacka);
   };
   // Značku přidáme k odkazům uvnitř webu a do formulářů přehledu, ať se z průvodce nebo úvodu dostane až k objednávce.
-  if (znacka) {
+  const nest = [["z", znacka], ["kod", kod]].filter(([, v]) => v);
+  if (nest.length) {
     const oznac = () => {
       document.querySelectorAll("a[href]").forEach((a) => {
         try {
           const u = new URL(a.getAttribute("href"), location.href);
-          if (u.origin !== location.origin || u.searchParams.has("z") || (u.pathname === location.pathname && u.hash)) return;
-          u.searchParams.set("z", znacka);
+          if (u.origin !== location.origin || (u.pathname === location.pathname && u.hash)) return;
+          nest.forEach(([n, v]) => { if (!u.searchParams.has(n)) u.searchParams.set(n, v); });
           a.setAttribute("href", u.pathname + u.search + u.hash);
         } catch { /* neplatný odkaz necháme */ }
       });
-      document.querySelectorAll("form.zadani").forEach((f) => {
-        if (f.querySelector('input[name="z"]')) return;
+      document.querySelectorAll("form.zadani").forEach((f) => nest.forEach(([n, v]) => {
+        if (f.querySelector(`input[name="${n}"]`)) return;
         const i = document.createElement("input");
-        i.type = "hidden"; i.name = "z"; i.value = znacka;
+        i.type = "hidden"; i.name = n; i.value = v;
         f.appendChild(i);
-      });
+      }));
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", oznac); else oznac();
   }
@@ -80,7 +84,7 @@
         : ref ? "jiny_web" : "primo";
       const c = location.pathname;
       const vstup = c === "/" || c === "/index.html" ? "uvod" : c.startsWith("/pruvodce/") ? "pruvodce" : c.startsWith("/vzorov") ? "vzor"
-        : c.startsWith("/dotazy") ? "dotazy" : c.startsWith("/proverit") ? "proverit" : c.startsWith("/objednavka") ? "objednavka" : "jine";
+        : c.startsWith("/dotazy") ? "dotazy" : c.startsWith("/pro-partnery") ? "partneri" : c.startsWith("/proverit") ? "proverit" : c.startsWith("/objednavka") ? "objednavka" : "jine";
       window.mer("zdroj", zdroj);
       window.mer("vstup", vstup);
       if (znacka) window.mer("znacka", znacka);

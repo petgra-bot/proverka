@@ -166,6 +166,15 @@ ul.kandidati button .tlumene { color: var(--slabe-t); }
 .obj-bez-jednotek .obj-souhlas { margin: 4px 0 0; }
 .obj-nevim .obj-souhlas { margin-bottom: 6px; }
 .obj-email { margin: 14px 0 12px; }
+/* Kód partnera (18. 12. 2026): schovaný za odkazem, ať formulář nepřibývá pro ty, kdo kód nemají */
+.obj-kod { margin: -4px 0 12px; }
+.obj-kod-tl { font-size: .92rem; }
+.obj-kod-pole[hidden] { display: none !important; }
+.obj-kod-pole { border-left: 3px solid var(--linka); padding: 4px 0 2px 14px; margin: 4px 0 0; }
+.obj-kod-pole input { text-transform: uppercase; }
+.obj-kod-stav { margin: 6px 0 0 !important; font-size: .88rem; }
+.obj-kod-stav[data-typ=ok] { color: #1e6b3a !important; font-weight: 700; }
+.obj-kod-stav[data-typ=chyba] { color: #b3261e !important; font-weight: 600; }
 .obj-souhlas { display: flex !important; gap: 10px; align-items: flex-start; font-weight: 500 !important; line-height: 1.5; margin: 0 0 14px; }
 .obj-souhlas input { margin-top: 4px; width: 18px; height: 18px; flex: none; accent-color: var(--navy); }
 .obj-jistota { margin: 4px 0 10px !important; font-size: .92rem; font-weight: 700; color: var(--navy) !important; }

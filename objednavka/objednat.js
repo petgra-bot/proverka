@@ -51,7 +51,10 @@
     const N = window.OBJEDNAVKY;
     const byt = typ === "bytový dům";
     const p = (v) => (v == null ? "" : esc(v));
-    const tlText = (b) => N.predvedeni ? "Pokračovat v ukázce – bez platby" : N.zkusebni ? "Vyzkoušet objednávku – zdarma" : `Zaplatit ${kc(N.ceny[b])}`;
+    // Kód partnera (Petr 18. 12. 2026): ověřená sleva se odečte od ceny balíčku; server ji počítá znovu sám.
+    let sleva = 0;
+    const cena = (b) => N.ceny[b] - sleva;
+    const tlText = (b) => N.predvedeni ? "Pokračovat v ukázce – bez platby" : N.zkusebni ? "Vyzkoušet objednávku – zdarma" : `Zaplatit ${kc(cena(b))}`;
     kontejner.innerHTML = `
       <form class="objednat" novalidate>
         <h3>Objednat prověrku</h3>
@@ -90,6 +93,11 @@
         </div>
         <label class="obj-email">E-mail pro report<input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="jmeno@example.cz"></label>
         <p class="obj-navrh" hidden></p>
+        <div class="obj-kod">
+          <button type="button" class="obj-odkaz obj-kod-tl" aria-expanded="${N.kod ? "true" : "false"}" aria-controls="obj-kod-pole">Mám kód od poradce nebo advokáta</button>
+          <div class="obj-kod-pole" id="obj-kod-pole"${N.kod ? "" : " hidden"}><label>Kód partnera<input name="kod" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${p(N.kod)}"></label>
+          <p class="obj-kod-stav" role="status" aria-live="polite"></p></div>
+        </div>
         <input type="text" name="web" tabindex="-1" autocomplete="off" class="skryte" aria-hidden="true">
         <p class="obj-jistota">Když report nedodáme, peníze vám vrátíme.</p>
         <label class="obj-souhlas"><input type="checkbox" name="souhlas">
@@ -98,7 +106,7 @@
           : N.zkusebni ? `<p class="obj-zkusebni">Zkušební provoz – platby spustíme v nejbližších dnech. Teď se nic neplatí a report nepřijde.</p>` : ""}
         <p class="obj-souhrn" role="alert"></p>
         ${N.predvedeni || !window.PLATBA ? `<button class="tl tmave-tl obj-zaplatit" type="submit">${tlText("proverka")}</button>`
-          : `<p class="obj-k-uhrade">K úhradě <b>${kc(N.ceny.proverka)}</b></p>${window.PLATBA.tlacitka()}`}
+          : `<p class="obj-k-uhrade">K úhradě <b>${kc(cena("proverka"))}</b></p>${window.PLATBA.tlacitka()}`}
         <p class="obj-stav-zprava" role="status" aria-live="polite"></p>
         <p class="obj-drobne">Platbu kartou, Apple Pay, Google Pay nebo převodem zajišťuje Comgate. <a href="/podminky.html" target="_blank">Obchodní podmínky</a> · <a href="/osobni-udaje.html" target="_blank">Ochrana osobních údajů</a></p>
       </form>`;
@@ -128,7 +136,32 @@
     }));
     // Měření: došel k objednávce (formulář na obrazovce), zvolil PLUS.
     try { const io = new IntersectionObserver((z) => { if (z.some((x) => x.isIntersecting)) { window.mer?.("formular"); io.disconnect(); } }, { threshold: 0.3 }); io.observe(f); } catch { /* bez měření */ }
-    const prepni = () => { if (balicek() === "plus") window.mer?.("plus"); plus.hidden = balicek() !== "plus"; if (tl) tl.textContent = tlText(balicek()); if (uhrada) uhrada.textContent = kc(N.ceny[balicek()]); ukazPlochu(); };
+    const prepni = () => { if (balicek() === "plus") window.mer?.("plus"); plus.hidden = balicek() !== "plus"; if (tl) tl.textContent = tlText(balicek()); if (uhrada) uhrada.textContent = kc(cena(balicek())); ukazPlochu(); };
+    const kodTl = f.querySelector(".obj-kod-tl"), kodPole = f.querySelector(".obj-kod-pole"), kodStav = f.querySelector(".obj-kod-stav");
+    let kodOvereny = "";
+    kodTl.addEventListener("click", () => {
+      kodPole.hidden = !kodPole.hidden;
+      kodTl.setAttribute("aria-expanded", String(!kodPole.hidden));
+      if (!kodPole.hidden) f.kod.focus();
+    });
+    const overKod = async () => {
+      const k = f.kod.value.replace(/\s+/g, "").toUpperCase();
+      if (k === kodOvereny) return;
+      kodOvereny = k; sleva = 0; kodStav.textContent = ""; kodStav.dataset.typ = "";
+      if (k && !N.predvedeni && !N.api.startsWith("/")) {
+        try {
+          const r = await fetch(`${N.api}/partner/kod?k=${encodeURIComponent(k)}`);
+          const d = r.ok ? await r.json() : null;
+          if (kodOvereny !== k) return;
+          if (d?.platny) { sleva = d.sleva; kodStav.textContent = `Kód platí: sleva ${kc(d.sleva)}.`; kodStav.dataset.typ = "ok"; }
+          else if (d) { kodStav.textContent = "Tento kód neznáme. Zkontrolujte ho, nebo pole nechte prázdné."; kodStav.dataset.typ = "chyba"; }
+        } catch { /* ověří server při objednávce */ }
+      }
+      prepni();
+    };
+    f.kod.addEventListener("change", overKod);
+    f.kod.addEventListener("blur", overKod);
+    if (N.kod) overKod();
     f.querySelectorAll("input[name=balicek]").forEach((r) => r.addEventListener("change", prepni));
     // Cena se při psaní formátuje po tisících: 214 414 156 (Petr 13. 11. 2026).
     const cenaPole = f.cena, cislo = (s) => Number(String(s).replace(/\D/g, "")) || 0;
@@ -250,6 +283,7 @@
         // Obrys domu z přehledu zdarma: server ho vrátí stránce průběhu (snímek a mapka Prahy i z odkazu v e-mailu).
         metoda: window.PLATBA && !N.predvedeni ? window.PLATBA.metoda(e) : null,
         z: N.znacka || null,   // značka zdroje z odkazu (?z=skupina…), jen kategorie
+        kod: f.kod.value.replace(/\s+/g, "").toUpperCase() || null,   // kód partnera, slevu spočítá server
         obrys: (() => { try { return JSON.parse(document.getElementById("ochutnavka")?.dataset.obrys || "null"); } catch { return null; } })(),
       };
       window.mer?.("zaplatit", data.metoda || "");

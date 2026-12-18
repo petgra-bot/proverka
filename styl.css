@@ -349,3 +349,34 @@ h2.h3 { font-size: 0.9375rem; font-weight: 700; letter-spacing: .02em; line-heig
   .mapka-cr:hover .mapka-tecka { r: 2px; stroke-width: .8; }
 }
 @media (hover: hover) and (pointer: fine) { .mapka-cr:hover [class$="praha-pulz"] { opacity: 0; } }
+
+/* Stránka Pro poradce a advokáty (Petr 18. 12. 2026) */
+.partneri-body { list-style: none; padding: 0; margin: 0; display: grid; gap: 1px; background: var(--linka); border: 1px solid var(--linka); grid-template-columns: repeat(4, 1fr); }
+.partneri-body li { background: var(--bila); padding: 22px 20px; }
+.partneri-body h3 { font-size: 1rem; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 8px; }
+.partneri-body p { margin: 0; font-size: .95rem; }
+@media (max-width: 900px) { .partneri-body { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .partneri-body { grid-template-columns: 1fr; } }
+.partner-form { margin: 18px 0 20px; max-width: 720px; }
+.partner-form label { display: block; font-size: .8125rem; font-weight: 600; color: var(--navy); margin: 0 0 14px; }
+.partner-form input[type=text], .partner-form input[type=email], .partner-form input[type=tel], .partner-form textarea {
+  display: block; width: 100%; margin-top: 6px; min-height: 48px; padding: 10px 14px; border: 1px solid var(--navy); background: var(--bila);
+  color: var(--navy); font: 500 1rem "Montserrat", sans-serif; border-radius: 0; box-sizing: border-box; }
+.partner-form textarea { resize: vertical; min-height: 96px; }
+.partner-form input:focus-visible, .partner-form textarea:focus-visible { outline: 3px solid rgba(201,162,39,.55); outline-offset: 0; }
+.partner-radek { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+@media (max-width: 600px) { .partner-radek { grid-template-columns: 1fr; } }
+.partner-form .nepov { font-weight: 500; color: var(--tlumene); }
+.partner-typ { border: 0; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+.partner-typ legend { font-size: .8125rem; font-weight: 600; color: var(--navy); margin-bottom: 8px; padding: 0; }
+.partner-typ label { margin: 0; }
+.partner-typ input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.partner-typ span { display: inline-block; padding: 10px 14px; border: 1px solid var(--navy); font-weight: 600; cursor: pointer; min-height: 44px; box-sizing: border-box; }
+.partner-typ input:checked + span { background: var(--navy); color: var(--bila); }
+.partner-typ input:focus-visible + span { outline: 3px solid rgba(201,162,39,.55); }
+.partner-souhlas { display: flex !important; gap: 10px; align-items: flex-start; font-weight: 500 !important; line-height: 1.5; }
+.partner-souhlas input { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--navy); }
+.partner-stav { margin: 10px 0 0; font-weight: 600; font-size: .95rem; }
+.partner-stav:empty { display: none; }
+.partner-stav[data-typ="chyba"] { color: var(--cervena); }
+.partner-stav[data-typ="ok"] { color: var(--zelena); }
